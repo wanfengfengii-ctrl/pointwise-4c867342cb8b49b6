@@ -4,7 +4,7 @@ from pathlib import Path
 
 from app.audit import history
 from app.audit.closeout import closeout
-from app.dispatch import registry
+from app.dispatch import bundles, registry
 from app.dispatch.handoff import MailStationClient, StationUnavailable
 from app.dispatch.queue import queue
 from app.dispatch.status import receipt
@@ -85,6 +85,11 @@ class ConsoleHandler(JsonHandler):
                 return queue(connection, station, text(data, 'request'), text(data, 'edition'), text(data, 'reader')).document()
             case 'GET', '/receipts':
                 return receipt(connection, station, text(data, 'request')).document()
+            case 'POST', '/bundles':
+                entry = bundles.bind_bundle(connection, text(data, 'bundle'), array(data, 'requests'))
+                return bundles.process(connection, station, entry)
+            case 'GET', '/bundles':
+                return bundles.recheck(connection, station, text(data, 'bundle'))
             case 'POST', '/handovers':
                 return closeout(connection, station, text(data, 'edition'))
             case 'GET', '/handovers':
@@ -102,7 +107,7 @@ class ConsoleHandler(JsonHandler):
 
 def initialize_console(database):
     initialize_database(database, catalog.SCHEMA, articles.SCHEMA, readers.SCHEMA, topics.SCHEMA,
-                        withdrawals.SCHEMA, registry.SCHEMA, history.SCHEMA)
+                        withdrawals.SCHEMA, registry.SCHEMA, bundles.SCHEMA, history.SCHEMA)
 
 
 def serve_console(database, station_url, port=0):

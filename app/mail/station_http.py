@@ -1,11 +1,11 @@
 import argparse
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 from app.edition.catalog import read_frozen_snapshot
 from app.http_json import DROP_REPLY, JsonHandler, LocalServer, Problem, array, atomic, initialize_database, text
-from app.mail import acceptance, delivery, envelopes, inboxes
+from app.mail import acceptance, bundles, delivery, envelopes, inboxes
 from app.mail.backlog import list_pending_deliveries
 from app.subscriptions import readers, topics, withdrawals
 
@@ -53,8 +53,16 @@ class StationHandler(JsonHandler):
                 if accepted['status'] == 'accepted':
                     return self._after_commit('accept', accepted)
                 return accepted
+            case 'POST', '/bundles':
+                bundle = text(data, 'bundle')
+                accepted = bundles.register(connection, bundle, array(data, 'requests'))
+                if accepted['status'] == 'accepted':
+                    return self._after_commit('bundle', accepted)
+                return accepted
+            case 'GET', '/bundles':
+                return bundles.facts(connection, text(data, 'bundle'))
             case 'GET', '/backlog':
-                return {'items': [asdict(item) for item in list_pending_deliveries(connection)]}
+                return {'items': [item.document() for item in list_pending_deliveries(connection)]}
             case 'GET', '/deliveries':
                 receipt = text(data, 'receipt')
                 hook = self.server.hooks.before_delivery_lookup
@@ -67,7 +75,7 @@ class StationHandler(JsonHandler):
                 return {'results': delivery.deliver_pending(connection)}
             case 'GET', '/inboxes':
                 inbox = text(data, 'inbox')
-                return {'inbox': inbox, 'entries': [entry.document() for entry in inboxes.read_inbox(connection, inbox)]}
+                return {'inbox': inbox, 'entries': inboxes.read_inbox(connection, inbox)}
             case 'POST', '/inboxes/fail-next':
                 return inboxes.schedule_failure(connection, text(data, 'inbox'))
             case _:

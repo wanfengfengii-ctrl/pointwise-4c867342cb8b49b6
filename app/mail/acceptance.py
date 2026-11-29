@@ -3,7 +3,7 @@ import json
 from app.dispatch.compose import compose_for_reader
 from app.edition.catalog import ReleasedEdition
 from app.http_json import Problem, atomic, dump
-from app.mail.envelopes import find_by_request, save_first_acceptance
+from app.mail import bindings, envelopes
 from app.subscriptions.readers import get_reader, register_reader
 
 
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS station_requests (
 
 
 def _binding(connection, request):
-    return connection.execute('SELECT request, edition, reader FROM station_requests WHERE request = ?', (request,)).fetchone()
+    return bindings.binding(connection, request)
 
 
 def _check_binding(binding, edition, reader):
@@ -30,15 +30,15 @@ def _check_binding(binding, edition, reader):
 
 
 def _expected_draft(connection, binding):
-    stored = connection.execute('SELECT sections FROM station_editions WHERE edition = ?', (binding['edition'],)).fetchone()
-    edition = ReleasedEdition(binding['edition'], json.loads(stored['sections']))
-    return compose_for_reader(connection, edition, binding['reader'])
+    return bindings.expected_draft(connection, binding)
 
 
 def _facts(connection, binding):
-    envelope = find_by_request(connection, binding['request'])
-    if envelope is not None:
-        return envelope.document()
+    letter = envelopes.find_letter_for_request(connection, binding['request'])
+    if letter is not None:
+        if letter.kind == 'bundle':
+            return envelopes.member_document(connection, letter, binding['request'])
+        return envelopes.single_document(connection, letter)
     draft = _expected_draft(connection, binding)
     return {**dict(binding), 'status': 'ready' if draft.sections else 'no_sections', 'eligible': draft.topics}
 
@@ -83,12 +83,14 @@ def accept(connection, request, edition, reader, candidate_sections):
         if binding is None:
             raise Problem(404, 'station_request_not_found')
         _check_binding(binding, edition, reader)
-        previous = find_by_request(connection, request)
+        previous = envelopes.find_letter_for_request(connection, request)
         if previous is not None:
-            return previous.document()
+            if previous.kind == 'bundle':
+                return envelopes.member_document(connection, previous, request)
+            return envelopes.single_document(connection, previous)
         status, expected = check_first_acceptance(connection, binding, candidate_sections)
         if status != 'accepted':
             return {**dict(binding), 'status': status, 'eligible': expected.topics}
         inbox = get_reader(connection, reader).inbox
-        envelope = save_first_acceptance(connection, request, edition, reader, inbox, expected.sections)
-        return envelope.document()
+        letter = envelopes.save_single_acceptance(connection, request, reader, inbox, expected.sections)
+        return envelopes.single_document(connection, letter)

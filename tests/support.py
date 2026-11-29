@@ -116,7 +116,12 @@ class Workday:
             pause.hold(receipt)
 
     def _drop_reply(self, operation, outcome):
-        number = outcome['request'] if operation == 'accept' else outcome['withdrawal']
+        if operation == 'accept':
+            number = outcome['request']
+        elif operation == 'bundle':
+            number = outcome['bundle']
+        else:
+            number = outcome['withdrawal']
         key = (operation, number)
         with self.controls_lock:
             if key not in self.lost_replies:
@@ -182,6 +187,12 @@ class Workday:
 
     def send(self, request, edition, reader):
         return self.front('/dispatches', {'request': request, 'edition': edition, 'reader': reader})
+
+    def bundle(self, bundle, requests):
+        return self.front('/bundles', {'bundle': bundle, 'requests': requests})
+
+    def bundle_state(self, bundle):
+        return self.front('/bundles', bundle=bundle)
 
     def withdraw(self, withdrawal, reader, topic):
         return self.front('/withdrawals', {'withdrawal': withdrawal, 'reader': reader, 'topic': topic})

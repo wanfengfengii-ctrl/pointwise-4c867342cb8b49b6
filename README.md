@@ -56,6 +56,8 @@ python3 -B -m app.dispatch.console_http --db local-data/console.sqlite --port 80
 | `GET /withdrawals` | `withdrawal`。读通讯台已登记的办理状态。 |
 | `POST /dispatches` | `request`, `edition`, `reader`。登记或同参续办。 |
 | `GET /receipts` | `request`。查询交寄结果。 |
+| `POST /bundles` | `bundle`, `requests`。把同一收件人的多期原单合成一封，登记或同参续办。 |
+| `GET /bundles` | `bundle`。查询合刊办理结果。 |
 | `POST /handovers` | `edition`。核对并尝试签发，或复领已有单。 |
 | `GET /handovers` | `edition` 或 `number`。读取已签交班单。 |
 

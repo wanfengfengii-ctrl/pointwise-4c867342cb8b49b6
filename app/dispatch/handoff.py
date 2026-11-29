@@ -73,3 +73,9 @@ class MailStationClient:
 
     def lookup_delivery(self, receipt):
         return self._request('/deliveries', query={'receipt': receipt})
+
+    def prepare_bundle(self, bundle, requests):
+        return self._request('/bundles', payload={'bundle': bundle, 'requests': requests})
+
+    def lookup_bundle(self, bundle):
+        return self._request('/bundles', query={'bundle': bundle})

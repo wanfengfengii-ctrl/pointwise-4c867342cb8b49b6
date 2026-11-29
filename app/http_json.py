@@ -56,6 +56,9 @@ def open_database(path):
 
 @contextmanager
 def atomic(connection, *, write=True):
+    if connection.in_transaction:
+        yield
+        return
     connection.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
     with connection:
         yield
